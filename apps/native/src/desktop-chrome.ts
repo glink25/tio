@@ -25,6 +25,6 @@ export function createDesktopChrome(): DesktopChrome {
         throw error;
       }
     },
-    title: (title, sidebar) => invoke('desktop_chrome_title', { title, sidebar }),
+    title: (title) => invoke('desktop_chrome_title', { title }),
   };
 }

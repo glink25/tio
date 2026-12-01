@@ -2,7 +2,6 @@ import {
   createContext,
   useContext,
   useEffect,
-  useEffectEvent,
   useLayoutEffect,
   useState,
   type CSSProperties,
@@ -13,15 +12,11 @@ import { createPortal } from 'react-dom';
 import { platform } from '../platform';
 import type { DesktopChromeState } from '../services/desktop-chrome';
 
-const DesktopChromeContext = createContext<{
-  state?: DesktopChromeState;
-  sidebarListeners?: Set<() => void>;
-}>({});
+const DesktopChromeContext = createContext<DesktopChromeState | undefined>(undefined);
 
 export function DesktopChromeProvider({ children }: { children: ReactNode }) {
   const chrome = platform().desktopChrome;
   const [state, setState] = useState<DesktopChromeState>();
-  const [sidebarListeners] = useState(() => new Set<() => void>());
   useEffect(() => {
     if (!chrome) return;
     let active = true;
@@ -40,7 +35,6 @@ export function DesktopChromeProvider({ children }: { children: ReactNode }) {
     update();
     void chrome
       .subscribe((action) => {
-        if (action === 'sidebar') sidebarListeners.forEach((toggle) => toggle());
         if (action === 'layout') {
           cancelAnimationFrame(animation);
           animation = requestAnimationFrame(update);
@@ -56,7 +50,7 @@ export function DesktopChromeProvider({ children }: { children: ReactNode }) {
       cancelAnimationFrame(animation);
       unsubscribe?.();
     };
-  }, [chrome, sidebarListeners]);
+  }, [chrome]);
 
   const overlay = state?.layout === 'overlay' && state.height > 0;
   useLayoutEffect(() => {
@@ -74,7 +68,7 @@ export function DesktopChromeProvider({ children }: { children: ReactNode }) {
   }, [overlay, state]);
 
   return (
-    <DesktopChromeContext.Provider value={{ state, sidebarListeners }}>
+    <DesktopChromeContext.Provider value={state}>
       {overlay &&
         createPortal(<DesktopDragRegion className="tio-modal-drag-region" modal />, document.body)}
       {children}
@@ -82,23 +76,13 @@ export function DesktopChromeProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function useDesktopChrome(title: string, sidebar?: { label: string; toggle(): void }) {
+export function useDesktopChrome(title: string) {
   const chrome = platform().desktopChrome;
-  const { state, sidebarListeners } = useContext(DesktopChromeContext);
-  const toggleSidebar = useEffectEvent(() => sidebar?.toggle());
-  const sidebarLabel = sidebar?.label;
-  useEffect(() => {
-    if (!sidebarLabel || !sidebarListeners) return;
-    const toggle = () => toggleSidebar();
-    sidebarListeners.add(toggle);
-    return () => {
-      sidebarListeners.delete(toggle);
-    };
-  }, [sidebarLabel, sidebarListeners]);
+  const state = useContext(DesktopChromeContext);
 
   useEffect(() => {
-    void chrome?.title(title, sidebarLabel).catch(() => {});
-  }, [chrome, title, sidebarLabel]);
+    void chrome?.title(title).catch(() => {});
+  }, [chrome, title]);
 
   return {
     layout: state?.layout,

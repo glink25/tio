@@ -654,11 +654,11 @@ export function useWorkspace() {
     }
   }
   useEffect(() => {
-    if (!windows?.enabled || !host.desktopChrome) return;
+    if (!windows?.enabled || host.mobile) return;
     let disposed = false;
     let unlisten: (() => void) | undefined;
     void host.desktopChrome
-      .subscribe((action) => {
+      ?.subscribe((action) => {
         if (action === 'new-window') void openInNewWindow();
       })
       .then((stop) => {

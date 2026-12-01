@@ -61,8 +61,12 @@ impl Registry {
 pub fn build(app: &AppHandle, label: &str) -> tauri::Result<WebviewWindow> {
     let mut config = app.config().app.windows[0].clone();
     config.label = label.into();
-    #[cfg(desktop)]
-    crate::desktop_chrome::configure(&mut config);
+    #[cfg(target_os = "macos")]
+    {
+        config.visible = false;
+        config.hidden_title = true;
+        config.title_bar_style = tauri::TitleBarStyle::Overlay;
+    }
     #[cfg(target_os = "ios")]
     {
         config.visible = false;
@@ -70,8 +74,8 @@ pub fn build(app: &AppHandle, label: &str) -> tauri::Result<WebviewWindow> {
         config.disable_input_accessory_view = true;
     }
     let window = tauri::WebviewWindowBuilder::from_config(app, &config)?.build()?;
-    #[cfg(desktop)]
-    crate::desktop_chrome::install(&window)?;
+    #[cfg(target_os = "macos")]
+    window.show()?;
     #[cfg(target_os = "ios")]
     {
         crate::splash::show(&window);

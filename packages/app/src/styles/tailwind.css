@@ -395,12 +395,6 @@ body,
   min-height: var(--tio-chrome-row);
   padding-inline: calc(12px + var(--tio-caption-left)) calc(12px + var(--tio-caption-right));
 }
-[data-desktop-chrome='headerbar'] .tio-workspace-header {
-  position: static;
-  min-height: 40px;
-  height: auto;
-  background: transparent;
-}
 [data-desktop-chrome='overlay'] .tio-sidebar,
 [data-desktop-chrome='overlay'] .tio-assistant-panel {
   top: var(--tio-chrome-row);
@@ -554,24 +548,24 @@ html[data-tio-native-mobile]
   -webkit-touch-callout: none;
 }
 
-/* The desktop window stays still. Each pane owns its own scroll viewport. */
-html[data-tio-native-desktop],
-html[data-tio-native-desktop] body {
+/* The macOS window stays still. Each pane owns its own scroll viewport. */
+html[data-tio-native-macos],
+html[data-tio-native-macos] body {
   height: 100%;
   overflow: hidden;
   overflow: clip;
   overscroll-behavior: none;
 }
-html[data-tio-native-desktop] .login-page {
+html[data-tio-native-macos] .login-page {
   height: var(--tio-screen-height);
   overflow: auto;
   overscroll-behavior: none;
 }
-html[data-tio-native-desktop] .tio-workspace-content,
-html[data-tio-native-desktop] .tio-editor-viewport {
+html[data-tio-native-macos] .tio-workspace-content,
+html[data-tio-native-macos] .tio-editor-viewport {
   height: var(--tio-screen-height);
 }
-html[data-tio-native-desktop] .tio-workspace-content {
+html[data-tio-native-macos] .tio-workspace-content {
   padding-bottom: 0;
 }
 .tio-editor-viewport {
@@ -584,10 +578,10 @@ html[data-tio-native-desktop] .tio-workspace-content {
   overflow: auto;
   overscroll-behavior: none;
 }
-[data-tio-native-desktop] .tio-sidebar [data-tio-sidebar-scroll] {
+[data-tio-native-macos] .tio-sidebar [data-tio-sidebar-scroll] {
   overscroll-behavior: contain;
 }
-[data-tio-native-desktop] .tio-workspace-header {
+[data-tio-native-macos] .tio-workspace-header {
   position: relative;
   flex: none;
   border-bottom: 1px solid var(--color-line);
@@ -595,10 +589,10 @@ html[data-tio-native-desktop] .tio-workspace-content {
   -webkit-user-select: none;
   user-select: none;
 }
-[data-tio-native-desktop] [data-desktop-chrome='overlay'] .tio-editor-viewport {
+[data-tio-native-macos] [data-desktop-chrome='overlay'] .tio-editor-viewport {
   padding-top: var(--tio-chrome-row);
 }
-[data-tio-native-desktop] [data-desktop-chrome='overlay'] .tio-workspace-header {
+[data-tio-native-macos] [data-desktop-chrome='overlay'] .tio-workspace-header {
   position: fixed;
   inset: 0 0 auto;
   z-index: 41;
@@ -606,7 +600,7 @@ html[data-tio-native-desktop] .tio-workspace-content {
   margin: 0;
   background: var(--color-surface);
 }
-[data-tio-native-desktop] [data-desktop-chrome='overlay'] .tio-graph-header {
+[data-tio-native-macos] [data-desktop-chrome='overlay'] .tio-graph-header {
   flex: none;
   background: var(--color-surface);
 }

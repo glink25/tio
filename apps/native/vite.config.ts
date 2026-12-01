@@ -25,7 +25,9 @@ export default defineConfig(({ mode }) => {
   return {
     publicDir: '../../packages/app/public',
     define: {
-      'import.meta.env.VITE_TIO_PLATFORM': JSON.stringify(mobilePlatform ?? 'desktop'),
+      'import.meta.env.VITE_TIO_PLATFORM': JSON.stringify(
+        mobilePlatform ?? (channel === 'macos-direct' ? 'macos' : 'desktop'),
+      ),
       'import.meta.env.VITE_TIO_SYSTEM_AUTH': JSON.stringify(
         !!mobilePlatform || channel === 'macos-direct',
       ),

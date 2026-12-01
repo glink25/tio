@@ -1,15 +1,5 @@
 use serde::Serialize;
-use tauri::utils::config::WindowConfig;
-use tauri::WebviewWindow;
-#[cfg(any(target_os = "macos", target_os = "linux"))]
-use tauri::{Emitter, EventTarget};
-
-#[cfg(target_os = "windows")]
-#[path = "desktop_chrome_windows.rs"]
-mod windows;
-
-#[cfg(target_os = "linux")]
-use gtk::prelude::*;
+use tauri::{Emitter, EventTarget, WebviewWindow};
 
 #[derive(Serialize)]
 pub struct ChromeState {
@@ -33,62 +23,6 @@ impl ChromeState {
     }
 }
 
-pub fn configure(config: &mut WindowConfig) {
-    config.visible = false;
-    #[cfg(target_os = "macos")]
-    {
-        config.hidden_title = true;
-        config.title_bar_style = tauri::TitleBarStyle::Overlay;
-    }
-}
-
-#[cfg(any(target_os = "macos", target_os = "linux"))]
-fn emit_action(window: &WebviewWindow, action: &str) {
-    let _ = window.emit_to(
-        EventTarget::webview_window(window.label()),
-        "tio:desktop-chrome",
-        action,
-    );
-}
-
-pub fn install(window: &WebviewWindow) -> tauri::Result<()> {
-    #[cfg(target_os = "windows")]
-    if let Ok(hwnd) = window.hwnd() {
-        windows::install(hwnd);
-    }
-
-    #[cfg(target_os = "linux")]
-    if let Ok(gtk_window) = window.gtk_window() {
-        // GTK requires setting the decoration before the top-level window is realized.
-        if !gtk_window.is_realized() {
-            let header = gtk::HeaderBar::new();
-            header.set_title(gtk_window.title().as_deref());
-            header.set_has_subtitle(false);
-            header.set_show_close_button(true);
-            let sidebar =
-                gtk::Button::from_icon_name(Some("sidebar-show-symbolic"), gtk::IconSize::Button);
-            sidebar.set_widget_name("tio-sidebar");
-            sidebar.set_tooltip_text(Some("Sidebar"));
-            sidebar.set_visible(false);
-            sidebar.set_no_show_all(true);
-            let sidebar_window = window.clone();
-            sidebar.connect_clicked(move |_| emit_action(&sidebar_window, "sidebar"));
-            header.pack_start(&sidebar);
-            let new_window =
-                gtk::Button::from_icon_name(Some("window-new-symbolic"), gtk::IconSize::Button);
-            new_window.set_tooltip_text(Some("New window"));
-            let current = window.clone();
-            new_window.connect_clicked(move |_| emit_action(&current, "new-window"));
-            header.pack_end(&new_window);
-            header.show_all();
-            gtk_window.set_titlebar(Some(&header));
-        }
-    }
-
-    window.show()
-}
-
-#[cfg(target_os = "macos")]
 pub fn install_app_menu(app: &tauri::AppHandle) -> tauri::Result<()> {
     use tauri::menu::{Menu, MenuItem, MenuItemKind, WINDOW_SUBMENU_ID};
     use tauri::Manager;
@@ -113,7 +47,11 @@ pub fn install_app_menu(app: &tauri::AppHandle) -> tauri::Result<()> {
                 .into_values()
                 .find(|window| window.is_focused().unwrap_or(false))
             {
-                emit_action(&window, "new-window");
+                let _ = window.emit_to(
+                    EventTarget::webview_window(window.label()),
+                    "tio:desktop-chrome",
+                    "new-window",
+                );
             }
         }
     });
@@ -121,7 +59,6 @@ pub fn install_app_menu(app: &tauri::AppHandle) -> tauri::Result<()> {
 }
 
 // AppKit geometry is in logical points, the same coordinate scale as the WebView.
-#[cfg(target_os = "macos")]
 fn mac_chrome_state(window: &WebviewWindow) -> Option<ChromeState> {
     use objc2_app_kit::{NSWindow, NSWindowButton};
 
@@ -168,7 +105,6 @@ fn mac_chrome_state(window: &WebviewWindow) -> Option<ChromeState> {
     })
 }
 
-#[cfg(target_os = "macos")]
 #[tauri::command]
 pub fn desktop_chrome_state(window: WebviewWindow) -> ChromeState {
     let (sender, receiver) = std::sync::mpsc::sync_channel(1);
@@ -189,63 +125,7 @@ pub fn desktop_chrome_state(window: WebviewWindow) -> ChromeState {
         })
 }
 
-#[cfg(not(target_os = "macos"))]
 #[tauri::command]
-pub fn desktop_chrome_state(window: WebviewWindow) -> ChromeState {
-    if window.is_fullscreen().unwrap_or(false) {
-        return ChromeState::system();
-    }
-    #[cfg(target_os = "windows")]
-    {
-        window
-            .hwnd()
-            .ok()
-            .and_then(windows::state)
-            .unwrap_or_else(ChromeState::system)
-    }
-    #[cfg(target_os = "linux")]
-    {
-        let layout = if window
-            .gtk_window()
-            .ok()
-            .and_then(|window| window.titlebar())
-            .is_some()
-        {
-            "headerbar"
-        } else {
-            "system"
-        };
-        ChromeState {
-            layout,
-            ..ChromeState::system()
-        }
-    }
-}
-
-#[tauri::command]
-pub fn desktop_chrome_title(
-    window: WebviewWindow,
-    title: String,
-    sidebar: Option<String>,
-) -> tauri::Result<()> {
-    window.set_title(&title)?;
-    #[cfg(not(target_os = "linux"))]
-    let _ = sidebar;
-    #[cfg(target_os = "linux")]
-    if let Some(header) = window
-        .gtk_window()?
-        .titlebar()
-        .and_downcast::<gtk::HeaderBar>()
-    {
-        header.set_title(Some(&title));
-        if let Some(button) = header
-            .children()
-            .into_iter()
-            .find(|widget| widget.widget_name() == "tio-sidebar")
-        {
-            button.set_tooltip_text(sidebar.as_deref());
-            button.set_visible(sidebar.is_some());
-        }
-    }
-    Ok(())
+pub fn desktop_chrome_title(window: WebviewWindow, title: String) -> tauri::Result<()> {
+    window.set_title(&title)
 }

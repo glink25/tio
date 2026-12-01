@@ -2,7 +2,7 @@ mod assistant_fetch;
 mod catalog;
 mod clear_storage;
 mod credentials;
-#[cfg(desktop)]
+#[cfg(target_os = "macos")]
 mod desktop_chrome;
 mod folder;
 mod frontend_update;
@@ -97,9 +97,9 @@ pub fn run() {
             assistant_fetch::assistant_fetch,
             assistant_fetch::cancel_assistant_fetch,
             window_host::window_host,
-            #[cfg(desktop)]
+            #[cfg(target_os = "macos")]
             desktop_chrome::desktop_chrome_state,
-            #[cfg(desktop)]
+            #[cfg(target_os = "macos")]
             desktop_chrome::desktop_chrome_title,
             #[cfg(mobile)]
             splash::mobile_startup,

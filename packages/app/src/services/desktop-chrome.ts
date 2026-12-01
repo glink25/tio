@@ -1,7 +1,7 @@
-export type DesktopChromeAction = 'sidebar' | 'new-window' | 'layout';
+export type DesktopChromeAction = 'new-window' | 'layout';
 
 export interface DesktopChromeState {
-  layout: 'overlay' | 'headerbar' | 'system';
+  layout: 'overlay' | 'system';
   left: number;
   right: number;
   height: number;
@@ -12,5 +12,5 @@ export interface DesktopChromeState {
 export interface DesktopChrome {
   state(): Promise<DesktopChromeState>;
   subscribe(listener: (action: DesktopChromeAction) => void): Promise<() => void>;
-  title(title: string, sidebar?: string): Promise<void>;
+  title(title: string): Promise<void>;
 }

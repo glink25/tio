@@ -89,7 +89,7 @@ export async function createNativePlatform(): Promise<AppPlatform> {
     assistantFetch: createAssistantFetch(host.generation),
     deviceLabel: 'welcome.device',
     windows: host.windows,
-    desktopChrome: host.desktop ? createDesktopChrome() : undefined,
+    desktopChrome: target === 'macos' ? createDesktopChrome() : undefined,
     onStartupReady: () => reportMobileStartup('ready'),
     catalog: createHostCatalog,
     deviceRepository: (workspace) => new NativeRepository(workspace, execute),

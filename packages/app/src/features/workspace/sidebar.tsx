@@ -183,7 +183,7 @@ export function Sidebar({
   pageActions?: ReactNode;
   onToggleAssistant?: () => void;
   assistantOpen?: boolean;
-  chrome?: 'overlay' | 'headerbar' | 'system';
+  chrome?: 'overlay' | 'system';
 }) {
   const content = (
     <div className="flex h-full min-h-0 flex-col px-2 py-3">
@@ -192,15 +192,13 @@ export function Sidebar({
           <div className="min-w-0 flex-1">
             <WorkspaceSwitcher model={m} />
           </div>
-          {(chrome !== 'headerbar' || mobile) && (
-            <IconButton
-              label={t(mobile ? 'common.close' : 'ui.collapse')}
-              className="p-1"
-              onClick={() => (mobile ? m.setSidebar(false) : m.collapseSidebar())}
-            >
-              <PanelLeftClose size={16} />
-            </IconButton>
-          )}
+          <IconButton
+            label={t(mobile ? 'common.close' : 'ui.collapse')}
+            className="p-1"
+            onClick={() => (mobile ? m.setSidebar(false) : m.collapseSidebar())}
+          >
+            <PanelLeftClose size={16} />
+          </IconButton>
         </div>
       )}
       <div className="my-3 space-y-1">

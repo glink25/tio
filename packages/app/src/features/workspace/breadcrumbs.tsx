@@ -9,10 +9,12 @@ export function Breadcrumbs({
   ancestors,
   current,
   navigate,
+  overlay,
 }: {
   ancestors: TioObject[];
   current?: TioObject;
   navigate: (object: TioObject) => void;
+  overlay: boolean;
 }) {
   const t = useT();
   const notify = useNotify();
@@ -61,7 +63,11 @@ export function Breadcrumbs({
           )}
           <IconButton
             label={t('links.copyPage', { title: titleOf(object) })}
-            className="absolute left-full size-11 p-1 text-muted hover:text-ink md:pointer-events-none md:size-[21px] md:opacity-0 md:group-focus-within:pointer-events-auto md:group-focus-within:opacity-100 md:group-hover:pointer-events-auto md:group-hover:opacity-100"
+            className={cn(
+              'absolute left-full p-1 text-muted hover:text-ink md:pointer-events-none md:size-[21px] md:opacity-0 md:group-focus-within:pointer-events-auto md:group-focus-within:opacity-100 md:group-hover:pointer-events-auto md:group-hover:opacity-100',
+              // Editor CSS can load the unprefixed utility after the workspace styles.
+              overlay ? 'size-11' : 'max-md:size-11',
+            )}
             onClick={() => void copy(object)}
           >
             <Link size={13} />

@@ -97,11 +97,8 @@ export function WorkspacePage({ model: m }: { model: WorkspaceController }) {
   };
   const workspaceName = m.workspace?.name ?? m.session?.name;
   const title = current ? titleOf(current) : workspaceName;
-  const chrome = useDesktopChrome(
-    title ? `${title} · Tio` : 'Tio',
-    m.graph ? undefined : { label: t('workspace.sidebar'), toggle: toggleSidebar },
-  );
-  const desktop = !!platform().desktopChrome;
+  const chrome = useDesktopChrome(title ? `${title} · Tio` : 'Tio');
+  const macos = !!platform().desktopChrome;
   const overlay = chrome.layout === 'overlay';
   const ancestors: TioObject[] = [];
   const visited = new Set<string>();
@@ -114,8 +111,7 @@ export function WorkspacePage({ model: m }: { model: WorkspaceController }) {
     parent = m.nav.find((o) => o.id === parent?.parentId);
   }
   const header = (actions: ReactNode, layout: { appMode: boolean }) =>
-    layout.appMode && !desktop ? (
-      chrome.layout !== 'headerbar' &&
+    layout.appMode && !macos ? (
       (mobile ? !m.sidebar : m.sidebarCollapsed) && (
         <div className="fixed top-[max(12px,var(--tio-safe-top))] left-[max(12px,var(--tio-safe-left))] z-20 rounded-lg border border-line bg-panel/95 shadow-sm">
           <IconButton
@@ -133,15 +129,13 @@ export function WorkspacePage({ model: m }: { model: WorkspaceController }) {
     ) : (
       <header className="tio-workspace-header sticky top-0 z-10 flex items-center justify-between gap-2 bg-panel/95 px-3 md:px-5">
         <div className="flex min-w-0 shrink items-center gap-1 text-sm text-muted">
-          {chrome.layout !== 'headerbar' && (
-            <IconButton
-              label={t('workspace.sidebar')}
-              className={cn('p-1.5', !overlay && !m.sidebarCollapsed && 'md:hidden')}
-              onClick={toggleSidebar}
-            >
-              <PanelLeft size={18} />
-            </IconButton>
-          )}
+          <IconButton
+            label={t('workspace.sidebar')}
+            className={cn('p-1.5', !overlay && !m.sidebarCollapsed && 'md:hidden')}
+            onClick={toggleSidebar}
+          >
+            <PanelLeft size={18} />
+          </IconButton>
           {(overlay || mobile || m.sidebarCollapsed) && !m.sidebar && (
             <WorkspaceSwitcher model={m} compact />
           )}
@@ -149,7 +143,12 @@ export function WorkspacePage({ model: m }: { model: WorkspaceController }) {
             <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-line" />
           )}
           {!layout.appMode && (
-            <Breadcrumbs ancestors={ancestors} current={current} navigate={m.navigate} />
+            <Breadcrumbs
+              ancestors={ancestors}
+              current={current}
+              navigate={m.navigate}
+              overlay={overlay}
+            />
           )}
         </div>
         {overlay && <DesktopDragRegion className="tio-desktop-drag" />}
@@ -230,7 +229,7 @@ export function WorkspacePage({ model: m }: { model: WorkspaceController }) {
       >
         {m.runtime ? (
           <EditorSurface
-            documentScrollRef={desktop ? m.documentScroll : undefined}
+            documentScrollRef={macos ? m.documentScroll : undefined}
             onAskAssistant={quoteSelection}
             contentLinks={m.contentLinks}
             onOpenGraph={(id) => void m.openGraph(id)}

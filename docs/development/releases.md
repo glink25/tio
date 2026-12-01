@@ -40,7 +40,7 @@ node apps/native/release/tag.mjs --plan tests/tmp/release/plan.json --push
 - macOS 在 Actions 构建 arm64／x86_64 通用包，验证 Developer ID、版本、架构、公证与 DMG 票据后发布。Windows、Linux 独立验证安装包和 Tauri 更新签名。
 - Web 由 Cloudflare Pages 的 Git 集成部署。`web-production` 对应生产，`preview-*` 对应预览。发布经过验证的提交见 [Cloudflare Pages 部署](deployment.md)。
 
-手动 `Release` 默认只构建和验证产物，启用 `publish` 才执行 Play 上传、公开下载和更新索引。质量检查统一按 frozen lockfile 安装 npm 发布的 Chaty。
+手动 `Release` 默认只构建和验证产物。预先验收安装包时，可在 `main` 上触发工作流，留空 `tag` 并保持 `publish` 关闭，使用触发时的提交构建。需要发布时须提供已存在的源码版本标签并启用 `publish`。质量检查统一按 frozen lockfile 安装 npm 发布的 Chaty。
 
 ## 产物与失败恢复
 

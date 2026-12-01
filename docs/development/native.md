@@ -84,17 +84,15 @@ macOS 的正式构建使用 Actions 中的 Developer ID 证书与 App 专用公�
 
 ## 桌面标题栏
 
-VS Code 在同一行放置工作区控件及系统窗口按钮，并允许 Linux 用户使用系统窗口框。Firefox 也将标题栏独立设为可选。Tio 沿用现有工作区工具栏和快捷键，系统窗口按钮由各平台负责。 [VS Code 窗口配置](https://github.com/microsoft/vscode/blob/main/src/vs/platform/windows/electron-main/windows.ts) · [VS Code Linux 行为](https://code.visualstudio.com/updates/v1_98) · [Firefox 工具栏设置](https://support.mozilla.org/en-US/kb/customize-firefox-controls-buttons-and-toolbars)
+macOS 使用 Tauri 的 Overlay 标题栏。工作区栏给红绿灯留出空间，空白区域支持拖动，系统「窗口」菜单提供「新建窗口」。Windows 和 Linux 使用 Tauri 默认的系统窗口框，Tio 的工作区工具栏位于系统标题栏下方。
 
-- macOS 使用 Tauri 的 Overlay 标题栏。工作区栏给红绿灯留出空间，空白区域支持拖动，系统菜单提供「新建窗口」。 [Tauri 窗口自定义](https://v2.tauri.app/learn/window-customization/)
-- Windows 通过 DWM 将内容延伸到标题区，保留原生窗口按钮。WebView2 的可拖动区域处理标题栏拖动、右键系统菜单和双击。高对比度启动或无法扩展窗口框时使用系统标题栏。 [Microsoft DWM 窗口框](https://learn.microsoft.com/en-us/windows/win32/dwm/customframe) · [WebView2 可拖动区域](https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/win32/icorewebview2settings9) · [Windows 11 贴靠布局](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-snap-layout-menu)
-- Linux 在 GTK 窗口显示前装配原生 `GtkHeaderBar`。窗口按钮位置沿用桌面环境设置，原生栏提供侧栏开关与新建窗口入口，文档导航和编辑操作沿用工作区。 [GTK HeaderBar](https://docs.gtk.org/gtk3/class.HeaderBar.html) · [GTK 标题栏安装](https://docs.gtk.org/gtk3/method.Window.set_titlebar.html)
+### 安装包验收
 
-桌面验收覆盖窄窗口、浅色和深色、全屏、切换侧栏、双击标题栏、系统菜单、窗口缩放和系统窗口按钮。Windows 11 额外验证贴靠布局、高对比度和跨显示器 DPI。Linux 分别验证 GNOME、KDE 及 Wayland、X11 的按钮布局和窗口控制。
-
-本次在 macOS 调试宿主的隔离应用数据中验证了真实窗口和 WebView 布局、不同空间分窗、重复打开同一空间、关闭时保留另一窗口的锁，以及关闭后重开。Windows GNU 目标通过 Rust 交叉编译检查，Linux ARM64 在 Debian 的 GTK 和 WebKit 环境通过 `cargo check --locked`。
-
-本次在 iPad 模拟器的原生场景中验证了双窗口空间隔离、重复打开时聚焦已有场景、重载时按窗口隔离锁，以及关闭背景场景后保留原窗口路由。Android API 35 模拟器验证了原生开屏失败后的重试和系统返回键。macOS 系统窗口按钮与菜单、iOS 键盘辅助栏、Windows 11 贴靠布局和 Linux 不同合成器下的窗口操作待手动验收。
+1. 在 GitHub Actions 的 Release 工作流选择 `main`、输入 `windows-direct,linux-direct`，留空 `tag` 并保持 `publish` 关闭。确认计划中的两行均为 `host`，从同一次运行下载 `release-windows-direct` 和 `release-linux-direct`。若已从候选 Release 下载，则核对对应的版本、构建号与下载记录。
+2. 在有桌面会话的目标系统中使用独立测试账户或干净的虚拟机快照。Windows 运行 NSIS `.exe` 并从开始菜单启动。Linux 在 Ubuntu 桌面分别验证 `.deb` 安装后从应用菜单启动，以及赋予 `.AppImage` 执行权限后直接启动。使用本机测试空间，分别准备一份短文档和一份长文档。
+3. 先检查首次启动和进入工作区，再从应用内新建一个窗口。每个窗口检查默认大小、窄窗口、最大化和还原。Windows 分别使用 100% 和 150% 的显示缩放。Linux 记录桌面环境和会话类型；有 GNOME、KDE 或不同会话环境时，分别记录结果。
+4. 确认系统标题栏完整可见，拖动、最小化、最大化、还原和关闭可正常操作。Tio 工具栏从系统栏下方开始，面包屑、侧栏和右侧操作区可见且可用，展开或收起侧栏后正文宽度随之调整。默认窗口中的短面包屑没有滚动条，页面没有横向溢出，长文档可滚动到底。macOS 对照现有版本检查红绿灯与工具栏对齐、拖动、全屏和系统「新建窗口」菜单。
+5. 每种安装包记录版本、构建号、文件名、操作系统、缩放比例和窗口状态。至少保留默认、窄窗口和最大化的整窗截图，截图包含系统栏与 WebView，证据放在 `tests/tmp/`。分别记录构建、安装和交互结果。网页测试与 Rust 编译检查用于前置验证，系统标题栏和实际 WebView 布局以对应桌面会话的验收结果为准。
 
 ## Android 文件夹可恢复发布
 
