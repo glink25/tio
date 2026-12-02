@@ -5,7 +5,7 @@ import {
   filterSuggestionItems,
 } from '@blocknote/core';
 import { SyntaxHighlightingExtension } from '@blocknote/core/extensions';
-import { zh, en } from '@blocknote/core/locales';
+import { en, zh } from '@blocknote/core/locales';
 import {
   createReactInlineContentSpec,
   createReactBlockSpec,
@@ -31,13 +31,15 @@ import { EditorLinkToolbar, EditorSideMenu, shadCNComponents } from './component
 import { ContentLinksContext } from './content-links';
 import { EditorFilePanel, EditorFormattingToolbar } from './file-panel';
 import { insertTransferredFiles } from './file-transfer';
+import { documentImageGallery, OpenEditorImage, useEditorImages } from './image-preview';
 import { EditorInteraction, isolateInteractionNodeView } from './interaction';
 import { MentionMenu, SlashMenu } from './mention-menu';
 import { MobileEditorToolbar, TouchScroll, useTouchEditing } from './mobile-toolbar';
 import { useEditorMotion } from './motion';
+
 export { toEditor, fromEditor, type BlockContentCodec } from './codec';
 import type { Block } from '@tio/core';
-import { errorMessage, useT, useTranslation } from '@tio/i18n';
+import { errorMessage, type Language, resolveLanguage, useT, useTranslation } from '@tio/i18n';
 import {
   MentionLabel,
   EmptyNotice,
@@ -47,13 +49,26 @@ import {
   PortalContext,
   EditHistoryContext,
   InteractionBoundary,
+  ImageViewer,
+  OverlayPresence,
+  type PreviewImage,
 } from '@tio/ui';
 import type { NodeView } from '@tiptap/pm/view';
 import { FilePlus, Database, Code } from 'lucide-react';
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import '@blocknote/core/fonts/inter.css';
 import '@blocknote/shadcn/style.css';
+
+const blockNoteDictionaries: Partial<Record<Language, typeof en>> = { en, zh };
 const EmbedContext = createContext<(db: string, view: string) => React.ReactNode>(() => null);
 const DatabaseBlock = createReactBlockSpec(
   {
@@ -112,7 +127,10 @@ const MentionInline = createReactInlineContentSpec(
     type: 'mention',
     propSchema: {
       workspaceId: { default: '' },
-      kind: { default: 'page', values: ['page', 'database', 'record', 'github-user'] as const },
+      kind: {
+        default: 'page',
+        values: ['page', 'database', 'record', 'github-user', 'gitee-user'] as const,
+      },
       id: { default: '' },
       login: { default: '' },
       anchor: { default: '' },
@@ -125,8 +143,8 @@ const MentionInline = createReactInlineContentSpec(
       return (
         <MentionLabel
           reference={
-            reference.kind === 'github-user'
-              ? { ...reference, kind: 'github-user', login }
+            reference.kind === 'github-user' || reference.kind === 'gitee-user'
+              ? { ...reference, kind: reference.kind, login }
               : {
                   ...reference,
                   kind: reference.kind,
@@ -246,14 +264,25 @@ export function EditorContent({
   const t = useT();
   const { schema, codecs, slashItems } = useContext(EditorSchemaContext);
   const { i18n } = useTranslation();
+  const dictionary = blockNoteDictionaries[resolveLanguage(i18n.resolvedLanguage)] ?? en;
   const theme = useTheme();
   const touch = useTouchEditing();
   const portal = useContext(PortalContext);
   const [chromePortal, setChromePortal] = useState<HTMLDivElement | null>(null);
   const history = useContext(EditHistoryContext);
+  const [preview, setPreview] = useState<{
+    images: PreviewImage[];
+    index: number;
+    trigger: HTMLElement;
+  }>();
   const original = useRef(blocks);
   const applying = useRef(false);
   const sent = useRef(new Set<string>());
+  // BlockNote captures uploadFile at creation, while host edit access can change in place.
+  const latestUpload = useRef(upload);
+  useLayoutEffect(() => {
+    latestUpload.current = upload;
+  }, [upload]);
   const editor = useCreateBlockNote({
     schema,
     _tiptapOptions: {
@@ -335,17 +364,25 @@ export function EditorContent({
       }
     },
     dictionary: {
-      ...(i18n.language === 'zh' ? zh : en),
+      ...dictionary,
       placeholders: {
-        ...(i18n.language === 'zh' ? zh.placeholders : en.placeholders),
+        ...dictionary.placeholders,
         ...(placeholder ? { default: placeholder, emptyDocument: placeholder } : {}),
       },
     },
     initialContent: blocks.length ? toEditor(blocks, schema, codecs) : undefined,
-    uploadFile: upload,
+    uploadFile: (file) => latestUpload.current(file),
     dropCursor: { color: 'var(--color-muted)', width: 2 },
     resolveFileUrl: resolve,
   });
+  const openImage = useCallback(
+    (blockId: string, trigger: HTMLElement) => {
+      const gallery = documentImageGallery(editor, blockId);
+      if (gallery) setPreview({ ...gallery, trigger });
+    },
+    [editor],
+  );
+  useEditorImages(editor, readOnly, openImage);
   useEffect(() => {
     let cancelled = false;
     // BlockNote mounts React node views synchronously; run outside React's effect commit.
@@ -470,19 +507,24 @@ export function EditorContent({
           {!readOnly && (
             <FilePanelController filePanel={EditorFilePanel} floatingUIOptions={floatingMotion} />
           )}
-          {!readOnly &&
-            (touch ? (
-              <MobileEditorToolbar onPortal={setChromePortal} />
-            ) : (
-              <>
-                <DesktopFormattingToolbarController
-                  formattingToolbar={EditorFormattingToolbar}
-                  floatingUIOptions={floatingMotion}
-                />
-                <EditorLinkToolbar />
-                <SideMenuController sideMenu={EditorSideMenu} floatingUIOptions={floatingMotion} />
-              </>
-            ))}
+          <OpenEditorImage.Provider value={openImage}>
+            {!readOnly &&
+              (touch ? (
+                <MobileEditorToolbar onPortal={setChromePortal} />
+              ) : (
+                <>
+                  <DesktopFormattingToolbarController
+                    formattingToolbar={EditorFormattingToolbar}
+                    floatingUIOptions={floatingMotion}
+                  />
+                  <EditorLinkToolbar />
+                  <SideMenuController
+                    sideMenu={EditorSideMenu}
+                    floatingUIOptions={floatingMotion}
+                  />
+                </>
+              ))}
+          </OpenEditorImage.Provider>
           <SuggestionMenuController
             floatingUIOptions={{
               ...floatingMotion,
@@ -561,6 +603,20 @@ export function EditorContent({
             }
           />
         </BlockNoteView>
+        <OverlayPresence>
+          {preview && (
+            <ImageViewer
+              images={preview.images}
+              initialIndex={preview.index}
+              resolve={resolve}
+              close={() => setPreview(undefined)}
+              restoreFocus={() => {
+                const trigger = preview.trigger.isConnected ? preview.trigger : editor.domElement;
+                trigger?.focus({ preventScroll: true });
+              }}
+            />
+          )}
+        </OverlayPresence>
       </AppSliceContext.Provider>
     </EmbedContext.Provider>
   );
@@ -599,3 +655,5 @@ export function operationContentSchema() {
 }
 
 export { ContentLinksContext } from './content-links';
+
+export type { SelectedText } from './assistant-selection';

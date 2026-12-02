@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "revision": 1016,
+  "hostBuild": 1016,
+  "targets": ["windows-direct", "linux-direct"],
+  "compatibility": {
+    "storage": "unchanged",
+    "bridge": "unchanged"
+  },
+  "forceHost": [],
+  "apple": {
+    "intent": "existing-behavior",
+    "reason": "Restore standard Windows and Linux window decorations and fix the shared breadcrumb layout."
+  }
+}

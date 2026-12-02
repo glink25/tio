@@ -1,3 +1,5 @@
+import { executeSyncBatch } from './batch';
+export { executeSyncBatch } from './batch';
 import { ConnectionAccessError } from '@tio/core';
 import type { ObjectRegistry, SyncRepository, WorkspaceContentPort } from '@tio/core';
 
@@ -54,6 +56,7 @@ export class HostSyncRunner {
       onError?: (error: unknown) => void;
       normalizeError?: (error: unknown) => unknown;
       isActive?: () => boolean;
+      canSchedule?: () => boolean;
       onActive?: (listener: () => void) => () => void;
       lock?: (name: string, work: () => Promise<void>) => Promise<void>;
     } = {},
@@ -101,7 +104,8 @@ export class HostSyncRunner {
     this.onStatus();
   }
   async backgroundSync() {
-    if (!this.debounce && this.canRetry()) await this.run(true);
+    if (this.host.canSchedule?.() !== false && !this.debounce && this.canRetry())
+      await this.run(true);
   }
   /** The host has confirmed restored connection access; resume only permitted background work. */
   async resume() {
@@ -114,7 +118,7 @@ export class HostSyncRunner {
     if (this.disposed) return;
     this.dirty = true;
     if (!this.running && !this.issues.length) this.state('pending');
-    if (!this.automatic) return;
+    if (!this.automatic || this.host.canSchedule?.() === false) return;
     if (!this.canRetry()) return;
     clearTimeout(this.debounce);
     if (!this.running) this.state('pending');
@@ -157,45 +161,46 @@ export class HostSyncRunner {
     const request = { started: false, initializing: false };
     this.currentRun = request;
     const work = async () => {
+      const initialization = this.host.initialization;
+      request.initializing = !!initialization && !(await initialization.isComplete());
+      if (
+        automatic &&
+        !request.initializing &&
+        (!this.automatic ||
+          (this.host.beforeAutomaticSync && !(await this.host.beforeAutomaticSync())))
+      )
+        return;
+      if (this.disposed || (this.host.beforeSync && !(await this.host.beforeSync()))) return;
+      if (this.disposed || (automatic && !request.initializing && !this.automatic)) return;
+      this.state('syncing');
+      request.started = true;
+      this.dirty = false;
+      this.core.issues = [];
+      await executeSyncBatch(this.core, {
+        initialization,
+        initializing: request.initializing,
+        automatic,
+        automaticEnabled: () => this.automatic,
+        initialized: async () => {
+          if (this.host.beforeAutomaticSync) await this.host.beforeAutomaticSync();
+          if (!this.disposed && (!automatic || this.automatic)) request.initializing = false;
+        },
+      });
+      if (this.disposed) return;
+      this.issues = this.core.issues;
+      if (this.issues.length)
+        this.state(this.issues.some((i) => i.code === 'permission') ? 'permission' : 'issues');
+      else {
+        this.attempts = 0;
+        this.state(this.dirty || this.debounce || this.rerun ? 'pending' : 'synced');
+      }
+    };
+    this.running = (async () => {
       try {
-        const initialization = this.host.initialization;
-        request.initializing = !!initialization && !(await initialization.isComplete());
-        if (
-          automatic &&
-          !request.initializing &&
-          (!this.automatic ||
-            (this.host.beforeAutomaticSync && !(await this.host.beforeAutomaticSync())))
-        )
-          return;
-        if (this.disposed || (this.host.beforeSync && !(await this.host.beforeSync()))) return;
-        if (this.disposed || (automatic && !request.initializing && !this.automatic)) return;
-        this.state('syncing');
-        request.started = true;
-        this.dirty = false;
-        this.core.issues = [];
-        if (request.initializing) {
-          await this.core.pull(initialization?.targetId?.());
-          if (this.disposed) return;
-          if (!this.core.issues.length) {
-            await initialization!.complete();
-            // Re-read the downloaded shared policy before considering any publication.
-            if (this.host.beforeAutomaticSync) await this.host.beforeAutomaticSync();
-            if (this.disposed) return;
-            if (!automatic || this.automatic) {
-              request.initializing = false;
-              await this.core.run();
-            }
-          }
-        } else await this.core.run();
-        if (this.disposed) return;
-        this.issues = this.core.issues;
-        if (this.issues.length)
-          this.state(this.issues.some((i) => i.code === 'permission') ? 'permission' : 'issues');
-        else {
-          this.attempts = 0;
-          this.state(this.dirty || this.debounce || this.rerun ? 'pending' : 'synced');
-        }
+        if (this.host.lock) await this.host.lock('tio-sync-' + this.endpoint, work);
+        else await work();
       } catch (caught) {
+        if (this.disposed) return;
         const e = this.host.normalizeError?.(caught) ?? caught;
         this.retryAt = (e as { retryAt?: number } | null)?.retryAt ?? 0;
         this.host.onError?.(e);
@@ -220,10 +225,6 @@ export class HostSyncRunner {
           );
         }
       }
-    };
-    this.running = (async () => {
-      if (this.host.lock) await this.host.lock('tio-sync-' + this.endpoint, work);
-      else await work();
     })().finally(() => {
       this.running = null;
       this.currentRun = undefined;

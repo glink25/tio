@@ -1,3 +1,4 @@
+export { latestAppSliceError } from './app-slice/diagnostics';
 export { createMentionService } from './mentions';
 export { runnerDocument as createAppSliceRuntimeDocument } from './app-slice/runner';
 export type {
@@ -8,10 +9,11 @@ export type {
 import { HostError, type Domain, type AccessPolicy, type WorkspaceRepository } from '@tio/core';
 import { EditorSchemaContext, defaultEditorSchema, type EditorSchema } from '@tio/editor-blocknote';
 import { BridgeRepository, type HostContext, type Transport } from '@tio/host-protocol';
-import { createLanguageInstance, I18nextProvider, type Language } from '@tio/i18n';
+import { createLanguageInstance, I18nextProvider, initialLanguage, type Language } from '@tio/i18n';
 import {
   AssetPolicyContext,
   ThemeContext,
+  ModalProvider,
   PortalContext,
   Notifications,
   NotificationContext,
@@ -57,18 +59,22 @@ function Environment({
           lang={locale}
           style={{ colorScheme: theme }}
         >
-          <PortalContext.Provider value={container ?? undefined}>
-            {container && (
-              <NotificationContext.Provider value={notificationId}>
-                <Notifications />
-                <EditorSchemaContext.Provider value={extensions ?? { schema: defaultEditorSchema }}>
-                  <ViewExtensionsContext.Provider value={views ?? {}}>
-                    {children}
-                  </ViewExtensionsContext.Provider>
-                </EditorSchemaContext.Provider>
-              </NotificationContext.Provider>
-            )}
-          </PortalContext.Provider>
+          <ModalProvider>
+            <PortalContext.Provider value={container ?? undefined}>
+              {container && (
+                <NotificationContext.Provider value={notificationId}>
+                  <Notifications />
+                  <EditorSchemaContext.Provider
+                    value={extensions ?? { schema: defaultEditorSchema }}
+                  >
+                    <ViewExtensionsContext.Provider value={views ?? {}}>
+                      {children}
+                    </ViewExtensionsContext.Provider>
+                  </EditorSchemaContext.Provider>
+                </NotificationContext.Provider>
+              )}
+            </PortalContext.Provider>
+          </ModalProvider>
         </div>
       </ThemeContext.Provider>
     </I18nextProvider>
@@ -99,6 +105,7 @@ function Ready({ children, onReady }: { children: ReactNode; onReady?: () => voi
 export interface EditorOptions {
   contentLinks?: EditorSurfaceProps['contentLinks'];
   onOpenGraph?: EditorSurfaceProps['onOpenGraph'];
+  onAskAssistant?: EditorSurfaceProps['onAskAssistant'];
   mentions?: import('@tio/core').MentionService;
   appSlice?: AppSliceOptions;
   domain?: Domain;
@@ -134,7 +141,7 @@ export async function mountEditor(
   let target = options.target;
   let presentation: Presentation = {
     theme: 'dark',
-    locale: 'zh',
+    locale: initialLanguage,
     readOnly: false,
     ...options.presentation,
   };
@@ -149,6 +156,7 @@ export async function mountEditor(
         <EditorSurface
           contentLinks={options.contentLinks}
           onOpenGraph={options.onOpenGraph}
+          onAskAssistant={options.onAskAssistant}
           mentions={options.mentions}
           appSlice={options.appSlice}
           views={options.views}
